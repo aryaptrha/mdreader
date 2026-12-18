@@ -3,6 +3,7 @@ import {
   FilePlus2,
   FileText,
   FolderOpen,
+  FolderTree,
   Moon,
   Printer,
   Settings as SettingsIcon,
@@ -15,7 +16,11 @@ interface TopBarProps {
   theme: Theme;
   progress: number;
   tocOpen: boolean;
+  hasFolder: boolean;
+  folderOpen: boolean;
   onOpenFile: () => void;
+  onOpenFolder: () => void;
+  onToggleFolder: () => void;
   onNew: () => void;
   onToggleToc: () => void;
   onToggleTheme: () => void;
@@ -28,7 +33,11 @@ export function TopBar({
   theme,
   progress,
   tocOpen,
+  hasFolder,
+  folderOpen,
   onOpenFile,
+  onOpenFolder,
+  onToggleFolder,
   onNew,
   onToggleToc,
   onToggleTheme,
@@ -64,9 +73,32 @@ export function TopBar({
             onClick={onOpenFile}
             title="Open a file (Ctrl/Cmd+O)"
           >
-            <FolderOpen className="size-4" />
+            <FileText className="size-4" />
             <span className="hidden sm:inline">Open</span>
           </button>
+
+          <button
+            type="button"
+            className="btn btn--outline"
+            onClick={onOpenFolder}
+            title="Open a folder and list its .md files (Ctrl/Cmd+Shift+O)"
+          >
+            <FolderOpen className="size-4" />
+            <span className="hidden sm:inline">Folder</span>
+          </button>
+
+          {hasFolder && (
+            <button
+              type="button"
+              className="btn btn--icon"
+              onClick={onToggleFolder}
+              aria-pressed={folderOpen}
+              aria-label="Toggle folder file list"
+              title="Folder files"
+            >
+              <FolderTree className="size-4" />
+            </button>
+          )}
 
           {docName && (
             <button

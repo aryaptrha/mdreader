@@ -6,6 +6,13 @@ drag-and-drop a `.md` file — it renders the document and never edits it.
 ## Features
 
 - **Load** by pasting text, opening a file, drag-and-drop, or with the built-in sample.
+- **Open a folder**: choose a folder and every `.md` / `.markdown` / `.mdx` file
+  inside it (including sub-folders) is listed in a sidebar, grouped by
+  directory, with a filter box. Click a file to read it. Hidden folders
+  (`.git`, …) and `node_modules` are skipped. Uses the native folder picker
+  where available (Chromium browsers — with a **Rescan** button to pick up
+  changes) and falls back to a `webkitdirectory` upload in Firefox/Safari.
+  Files are read locally in the browser; nothing is uploaded.
 - **GitHub-Flavored Markdown**: tables, task lists, strikethrough, autolinks.
 - **Syntax-highlighted code blocks** with a copy button.
 - **Mermaid diagrams**: code fences tagged `mermaid` render as live flowcharts,
@@ -62,6 +69,7 @@ settings: build command `npm run build`, output directory `dist`.
 | Shortcut       | Action                        |
 | -------------- | ----------------------------- |
 | `Ctrl/Cmd + O` | Open a file                   |
+| `Ctrl/Cmd + Shift + O` | Open a folder         |
 | `Esc`          | Close settings / diagram view |
 
 In the full-screen diagram viewer: scroll or `+` / `-` to zoom, drag to pan,
@@ -81,10 +89,11 @@ src/
 ├─ components/
 │  ├─ TopBar.tsx           # toolbar and reading-progress bar
 │  ├─ EmptyState.tsx       # drop zone + paste box
+│  ├─ FolderPanel.tsx      # sidebar listing the .md files of an opened folder
 │  ├─ MarkdownView.tsx     # markdown rendering + code blocks
 │  ├─ Mermaid.tsx          # lazy-loaded diagram renderer
 │  ├─ SettingsPanel.tsx    # customization controls
 │  └─ Toc.tsx              # table of contents with scroll-spy
 ├─ hooks/useLocalStorage.ts
-└─ lib/{settings,sample,reader-theme}.ts
+└─ lib/{settings,sample,reader-theme,folder}.ts
 ```

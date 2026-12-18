@@ -1,14 +1,15 @@
 import { useRef, useState } from 'react';
-import { Clipboard, Sparkles, Upload } from 'lucide-react';
+import { Clipboard, FolderOpen, Sparkles, Upload } from 'lucide-react';
 import type { Doc } from '../types';
 
 interface EmptyStateProps {
   onLoad: (doc: Doc) => void;
   onOpenFile: () => void;
+  onOpenFolder: () => void;
   onLoadSample: () => void;
 }
 
-export function EmptyState({ onLoad, onOpenFile, onLoadSample }: EmptyStateProps) {
+export function EmptyState({ onLoad, onOpenFile, onOpenFolder, onLoadSample }: EmptyStateProps) {
   const [text, setText] = useState('');
   const [dragging, setDragging] = useState(false);
   const dragDepth = useRef(0);
@@ -74,6 +75,16 @@ export function EmptyState({ onLoad, onOpenFile, onLoadSample }: EmptyStateProps
         <span className="text-sm" style={{ color: 'var(--muted)' }}>
           or click to browse
         </span>
+      </button>
+
+      <button
+        type="button"
+        className="btn btn--outline mt-3 w-full"
+        onClick={onOpenFolder}
+        title="Choose a folder and list all the .md files inside it (Ctrl/Cmd+Shift+O)"
+      >
+        <FolderOpen className="size-4" />
+        Open a folder of .md files
       </button>
 
       <div className="my-6 flex items-center gap-4">

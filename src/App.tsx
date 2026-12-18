@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EmptyState } from './components/EmptyState';
+import { FolderPanel } from './components/FolderPanel';
 import { MarkdownView } from './components/MarkdownView';
 import { SettingsPanel } from './components/SettingsPanel';
 import { Toc } from './components/Toc';
 import { TopBar } from './components/TopBar';
 import { useLocalStorage } from './hooks/useLocalStorage';
+import { folderFromFileList, pickFolder, supportsDirectoryPicker } from './lib/folder';
 import { SAMPLE_MARKDOWN } from './lib/sample';
 import { applySettings, defaultSettings, resolveSettings } from './lib/settings';
-import type { Doc, Settings } from './types';
+import type { Doc, Folder, Settings } from './types';
 
 const DOC_KEY = 'mdreader:doc';
 const SETTINGS_KEY = 'mdreader:settings';
@@ -53,9 +55,68 @@ export function App() {
       window.matchMedia('(min-width: 1024px)').matches,
   );
   const [progress, setProgress] = useState(0);
+  const [folder, setFolder] = useState<Folder | null>(null);
+  const [folderOpen, setFolderOpen] = useState(false);
+  const [folderLoading, setFolderLoading] = useState(false);
+  const [activePath, setActivePath] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
+  const readIdRef = useRef(0);
   const articleRef = useRef<HTMLElement>(null);
+
+  const showFolder = useCallback((next: Folder) => {
+    setFolder(next);
+    setActivePath(null);
+    setFolderOpen(true);
+  }, []);
+
+  const openFolder = useCallback(async () => {
+    if (!supportsDirectoryPicker()) {
+      folderInputRef.current?.click();
+      return;
+    }
+    try {
+      const picked = await pickFolder();
+      if (picked) showFolder(picked);
+    } catch {
+      // Permission denied or unreadable folder — fall back to the classic picker.
+      folderInputRef.current?.click();
+    }
+  }, [showFolder]);
+
+  const rescanFolder = useCallback(async () => {
+    if (!folder?.rescan) return;
+    setFolderLoading(true);
+    try {
+      const fresh = await folder.rescan();
+      setFolder(fresh);
+    } catch {
+      // Folder became unreadable — keep the previous listing.
+    } finally {
+      setFolderLoading(false);
+    }
+  }, [folder]);
+
+  const selectFolderFile = useCallback(
+    async (path: string) => {
+      const entry = folder?.entries.find((item) => item.path === path);
+      if (!entry) return;
+      const id = ++readIdRef.current;
+      try {
+        const content = await entry.read();
+        if (id !== readIdRef.current) return; // a newer selection superseded this one
+        setActivePath(path);
+        setDoc({ name: path, content });
+        setSettingsOpen(false);
+        window.scrollTo({ top: 0 });
+        if (!window.matchMedia('(min-width: 1024px)').matches) setFolderOpen(false);
+      } catch {
+        // File was moved or became unreadable — ignore.
+      }
+    },
+    [folder],
+  );
 
   useEffect(() => {
     applySettings(settings);
@@ -77,12 +138,13 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'o') {
         e.preventDefault();
-        fileInputRef.current?.click();
+        if (e.shiftKey) openFolder();
+        else fileInputRef.current?.click();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [openFolder]);
 
   useEffect(() => {
     const prevent = (e: DragEvent) => e.preventDefault();
@@ -169,9 +231,14 @@ export function App() {
         theme={settings.theme}
         progress={progress}
         tocOpen={tocOpen}
+        hasFolder={folder !== null}
+        folderOpen={folderOpen}
         onOpenFile={openFilePicker}
+        onOpenFolder={() => void openFolder()}
+        onToggleFolder={() => setFolderOpen((open) => !open)}
         onNew={() => {
           setDoc(null);
+          setActivePath(null);
           window.scrollTo({ top: 0 });
         }}
         onToggleToc={() => setTocOpen((open) => !open)}
@@ -192,18 +259,52 @@ export function App() {
         }}
       />
 
-      {doc ? (
+      <input
+        ref={folderInputRef}
+        type="file"
+        className="hidden"
+        // @ts-expect-error webkitdirectory is non-standard but widely supported
+        webkitdirectory=""
+        multiple
+        onChange={(e) => {
+          const files = e.target.files;
+          if (files && files.length > 0) {
+            const picked = folderFromFileList(files);
+            if (picked) showFolder(picked);
+          }
+          e.target.value = '';
+        }}
+      />
+
+      {doc || folder ? (
         <div className="mx-auto flex w-full max-w-[1900px] items-start">
+          {folder && folderOpen && (
+            <FolderPanel
+              folder={folder}
+              activePath={activePath}
+              loading={folderLoading}
+              onSelect={(path) => void selectFolderFile(path)}
+              onChangeFolder={() => void openFolder()}
+              onRescan={() => void rescanFolder()}
+              onClose={() => setFolderOpen(false)}
+            />
+          )}
           <main className="min-w-0 flex-1">
             <article
               ref={articleRef}
               className="mx-auto w-full px-5 py-8 sm:px-8 sm:py-12"
               style={{ maxWidth: 'var(--reader-width)' }}
             >
-              <MarkdownView content={doc.content} theme={settings.theme} />
+              {doc ? (
+                <MarkdownView content={doc.content} theme={settings.theme} />
+              ) : (
+                <p className="py-16 text-center" style={{ color: 'var(--muted)' }}>
+                  Choose a file from the list to start reading.
+                </p>
+              )}
             </article>
           </main>
-          {tocOpen && (
+          {doc && tocOpen && (
             <Toc
               containerRef={articleRef}
               contentKey={`${doc.name}:${doc.content.length}`}
@@ -215,6 +316,7 @@ export function App() {
         <EmptyState
           onLoad={loadDoc}
           onOpenFile={openFilePicker}
+          onOpenFolder={() => void openFolder()}
           onLoadSample={() =>
             loadDoc({ name: 'sample.md', content: SAMPLE_MARKDOWN })
           }
